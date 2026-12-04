@@ -1,0 +1,17 @@
+[bot]
+mode = "demo"
+symbol = "BTCUSDT"
+execution_enabled = false
+budget = "100"
+max_dca = 5
+min_tp = 2
+max_tp = 5
+capital_policy = "conservative"
+[risk]
+approved = false
+max_exposure = "80"
+allocation = ["10", "10", "15", "20", "25"]
+campaign_loss = "2"
+daily_loss = "3"
+weekly_loss = "5"
+timeout_hours = 48

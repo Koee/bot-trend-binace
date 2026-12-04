@@ -1,0 +1,2 @@
+# Phase status — 2026-12-04
+Phase 00: DESIGN_DRAFT_COMPLETE; risk assumptions pending separate approval. Phase 01 foundation: OFFLINE_PASS on Linux Python 3.13.5, pytest 9.0.2, 10 passed; CLI check-config exit 0. Python 3.12 Windows smoke pending. No Git repo initialized, no real API calls, no credentials read, no orders, no strategy code. Execution locked. Next step 02.01: verify official public and Demo documentation, define API contracts and allowed files; no authenticated calls. Local user should extract and run README commands first.

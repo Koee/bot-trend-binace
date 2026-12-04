@@ -1,0 +1,7 @@
+# Trading rules
+## Đã thống nhất
+Spot only; một campaign đồng thời (đề xuất), 100 USDT, tối đa 5 DCA, TP 2–5, Conservative V1. Chỉ mua khi điều kiện hợp lệ; bỏ qua mức nếu dữ liệu thiếu, downtrend mạnh, news risk hoặc vượt ngân sách. Không buộc đủ 5 mức. Không dùng proceeds từ TP trong campaign. Khi bắt đầu thoát, hủy DCA chưa khớp và đối chiếu mọi fills trước khi chốt kế hoạch bán. TP theo khối lượng thực nhận, gộp mức nếu không đạt filter; cho phép một lần thoát rủi ro. Không bán vượt tài sản khả dụng; dust ghi nhận riêng.
+## Giả định nghiên cứu chưa phê duyệt riêng
+DCA tối đa 80 USDT (10/10/15/20/25), dự phòng 20 trước phí, campaign loss 2 USDT, daily 3, weekly 5, timeout 48h. Các số này chỉ dùng offline, chưa cho phép đặt lệnh. Không nới stop để gỡ lỗ. Hybrid stop: technical invalidation hoặc capital loss, điều kiện nào đến trước; tính realized + unrealized net, phí và chi phí thoát. Daily/weekly tính giảm equity đã điều chỉnh dòng tiền từ đầu kỳ UTC; chạm ngưỡng khóa mua mới và xử lý theo risk exit policy. Timeout: hủy mua, đối chiếu, lập phương án thoát; không tự reset campaign. Stop không bảo đảm mức lỗ khi gap, slippage hoặc outage.
+## Kế toán
+Decimal; giá vốn = tổng cost / net quantity; phí theo asset thực tế, quy đổi có nguồn; phân bổ cost basis bình quân cho phần bán; equity gồm cash + inventory mark; PnL ròng trừ phí, tránh tính phí hai lần. Budget gồm lệnh đã khớp, đang chờ và dự phòng phí. Giá khớp Demo không lấy từ Production.
