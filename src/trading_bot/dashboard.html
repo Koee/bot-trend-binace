@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTCUSDT · Demo Monitor</title>
+<style>
+:root {color-scheme: dark; --bg:#101619; --panel:#182024; --line:#314044; --text:#eff5f4; --muted:#aabbbd; --accent:#75e0c1; font:15px/1.5 system-ui,sans-serif}
+* {box-sizing:border-box} body {margin:0;background:var(--bg);color:var(--text)}
+main {max-width:1320px;margin:auto;padding:34px clamp(16px,4vw,56px) 56px}
+header,.section-head,.market-meta {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1,h2,h3,p {margin:0} h1 {font-size:clamp(30px,5vw,48px);letter-spacing:-.055em;line-height:1.1} h2 {font-size:19px} h3 {font-size:15px}
+.subtitle,.muted,small,dt {color:var(--muted)} .subtitle {margin-top:7px}
+.mode {color:var(--accent);border:1px solid #477768;border-radius:5px;padding:7px 12px}
+.overview {display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:24px 0 16px}
+.card,section {background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:16px;min-width:0}
+dt {font-size:13px} dd {margin:4px 0 0;overflow-wrap:anywhere}
+.layout {display:grid;grid-template-columns:minmax(0,2.2fr) minmax(245px,1fr);gap:16px;align-items:start}
+.stack {display:grid;gap:16px} nav {display:flex;gap:5px} button {font:inherit;color:var(--muted);background:#101619;border:1px solid var(--line);border-radius:5px;padding:5px 11px;cursor:pointer}
+button[aria-pressed=true] {color:#101619;background:var(--accent);border-color:var(--accent);font-weight:650}
+canvas {display:block;width:100%;height:300px;margin:12px 0} [hidden] {display:none!important}
+.market-meta {font-size:13px;color:var(--muted);margin-top:12px}
+.metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 0}
+.metrics div {border-top:1px solid var(--line);padding-top:6px}
+.metrics small {display:block;font-size:12px}
+.money {font-variant-numeric:tabular-nums}
+table {width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+th,td {border-bottom:1px solid var(--line);padding:8px;white-space:nowrap}
+th {color:var(--muted)} .scroll {overflow:auto;max-height:310px;margin-top:9px}
+.candidate {margin-top:18px;color:#f1c783}.empty {color:var(--muted);padding:10px 0}
+.chart-legend {color:var(--muted);font-size:13px;margin:8px 0}
+.mode[data-state="STALE"],.mode[data-state="BLOCKED"] {color:#f1c783;border-color:#b08348}
+@media(max-width:790px) {.layout {grid-template-columns:1fr} canvas {height:250px}}
+</style>
+<main>
+<header>
+<div><h1>BTCUSDT</h1><p class="subtitle">Binance Spot Demo · Read-only dashboard</p></div>
+<p id="mode" class="mode" role="status">Loading snapshot</p>
+</header>
+<dl id="overview" class="overview"></dl>
+<section id="monitor" hidden>
+<div class="section-head"><div><h2>Market monitor</h2><p id="monitor-scope" class="muted"></p></div>
+<div><button type="button" data-command="start">Start Monitor</button>
+<button type="button" data-command="stop">Stop Monitor</button>
+<button type="button" data-command="refresh">Refresh Market</button></div></div>
+<dl id="monitor-status" class="metrics"></dl><p id="monitor-feedback" role="status"></p>
+</section>
+<div class="layout">
+<div class="stack">
+<section>
+<div class="section-head"><h2>Closed candles</h2><nav aria-label="Timeframe">
+<button type="button" data-frame="4h" aria-pressed="true">H4</button>
+<button type="button" data-frame="1h" aria-pressed="false">H1</button>
+<button type="button" data-frame="15m" aria-pressed="false">M15</button>
+<button type="button" data-frame="5m" aria-pressed="false">M5</button>
+</nav></div>
+<div class="market-meta" id="market-meta" aria-live="polite"></div>
+<canvas id="chart" role="img" aria-label="Closed candlestick chart" hidden></canvas>
+<p id="chart-legend" class="chart-legend" hidden>EMA <span style="color:#72c8ff">20</span> / <span style="color:#f1c783">50</span> / <span style="color:#d2a6ff">200</span> · Swing markers use the first closed slot at or after availability.</p>
+<p id="candle-details" class="muted"></p>
+<p class="empty" id="chart-empty">Waiting for validated candles.</p>
+</section>
+<section>
+<h2>Price zones</h2><p id="zones-status" class="muted"></p>
+<div class="scroll"><table aria-label="Price zones"><thead><tr><th>Type</th><th>Low</th><th>High</th><th>Center</th><th>Members</th><th>Latest member availability</th></tr></thead><tbody id="zones"></tbody></table></div>
+</section>
+<section>
+<h2>Market structure</h2><p id="structure-status" class="muted"></p>
+<div class="scroll"><table aria-label="Confirmed swings"><thead><tr><th>Side</th><th>Label</th><th>Price</th><th>Pivot open</th><th>Confirmation close</th><th>Available at</th></tr></thead><tbody id="confirmed"></tbody></table></div>
+<h3 class="candidate">Unconfirmed candidates</h3>
+<div class="scroll"><table aria-label="Unconfirmed swing candidates"><thead><tr><th>Side</th><th>Price</th><th>Pivot open</th><th>Observed right bars</th></tr></thead><tbody id="candidates"></tbody></table></div>
+</section>
+</div>
+<aside class="stack">
+<section id="trading-session" hidden>
+<h2>SIMULATED trading session</h2>
+<dl id="trading-summary" class="metrics money"></dl>
+<div class="scroll"><table aria-label="Simulated orders"><thead><tr><th>Side</th><th>Status</th><th>Filled BTC</th><th>Quote</th></tr></thead><tbody id="trading-orders"></tbody></table></div>
+<div class="scroll"><table aria-label="Simulated fills"><thead><tr><th>Order</th><th>BTC</th><th>USDT</th><th>Fee</th></tr></thead><tbody id="trading-fills"></tbody></table></div>
+</section>
+<section>
+<h2>Technical analysis</h2><p class="muted">Research only · Warm-up policy unset</p>
+<dl id="metrics" class="metrics money"></dl>
+</section>
+<section>
+<h2>Spot account</h2><p id="account-status" class="muted"></p>
+<p id="account-time" class="muted"></p>
+<p id="account-freshness" class="muted"></p>
+<div class="scroll"><table aria-label="Balances"><thead><tr><th>Asset</th><th>Free</th><th>Locked</th></tr></thead><tbody id="balances" class="money"></tbody></table></div>
+</section>
+<section>
+<h2>Commission</h2><p id="commission-status" class="muted"></p>
+<p id="commission-time" class="muted"></p>
+<p id="commission-freshness" class="muted"></p>
+<div class="scroll" id="fee-table" hidden><table aria-label="Commission rate fractions"><thead><tr><th>Rate fraction</th><th>Maker</th><th>Taker</th><th>Buyer</th><th>Seller</th></tr></thead><tbody id="fees" class="money"></tbody></table></div>
+<p id="discount-status" class="muted"></p>
+</section>
+</aside>
+</div>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const controls = [...document.querySelectorAll("[data-frame]")];
+const indicators = ["EMA 20", "EMA 50", "EMA 200", "ATR 14", "RSI 14", "+DI", "-DI", "DX 14", "ADX 14", "RVOL 20"];
+const overlays = {"EMA 20":"#72c8ff", "EMA 50":"#f1c783", "EMA 200":"#d2a6ff"};
+const utc = time => time == null ? "Unavailable" : new Date(time).toISOString().replace("T", " ");
+let snapshot, active = "4h";
+function pair(parent, label, value, detail) {
+  const item = document.createElement("div");
+  const title = document.createElement("dt");
+  const data = document.createElement("dd");
+  title.textContent = label;
+  data.textContent = value;
+  if (detail) {
+    const note = document.createElement("small");
+    note.textContent = detail;
+    data.append(note);
+  }
+  item.append(title, data);
+  parent.append(item);
+  return item;
+}
+function rows(id, values, width, fallback) {
+  const body = byId(id);
+  body.replaceChildren();
+  if (!values.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = width;
+    cell.className = "empty";
+    cell.textContent = fallback;
+    return;
+  }
+  for (const fields of values) {
+    const row = body.insertRow();
+    for (const field of fields) row.insertCell().textContent = field;
+  }
+}
+function chart(frame) {
+  const candles = frame?.candles ?? [];
+  const canvas = byId("chart");
+  canvas.hidden = !candles.length;
+  byId("chart-legend").hidden = !candles.length;
+  byId("chart-empty").hidden = candles.length > 0;
+  if (!candles.length) return;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  const right = width - 72, top = 15, bottom = height - 86;
+  const emaPrices = Object.keys(overlays).flatMap(name => frame.indicators[name].series)
+    .filter(value => value !== null).map(Number);
+  const lower = Math.min(...candles.map(c => Number(c[4])), ...emaPrices);
+  const upper = Math.max(...candles.map(c => Number(c[3])), ...emaPrices);
+  const range = upper - lower || 1;
+  const y = value => bottom - ((Number(value) - lower) / range) * (bottom - top);
+  const step = (right - 10) / candles.length;
+  const xAt = index => 10 + (index + .5) * step;
+  const maxVolume = Math.max(...candles.map(c => Number(c[6])));
+  ctx.font = "11px system-ui";
+  for (let i = 0; i < 5; i++) {
+    const value = lower + i * range / 4;
+    const lineY = y(value);
+    ctx.fillStyle = "#314044";
+    ctx.fillRect(8, lineY, right - 5, 1);
+    ctx.fillStyle = "#aabbbd";
+    ctx.fillText(value.toLocaleString("en-US", {maximumFractionDigits: 2}), right + 8, lineY + 4);
+  }
+  candles.forEach(([, , open, high, low, close, volume], i) => {
+    const x = xAt(i);
+    ctx.fillStyle = Number(close) >= Number(open) ? "#75e0c1" : "#f29589";
+    ctx.fillRect(x, y(high), 1, Math.max(1, y(low) - y(high)));
+    const body = Math.max(1, step * .72);
+    ctx.fillRect(x - body / 2, Math.min(y(open), y(close)), body, Math.max(1, Math.abs(y(open) - y(close))));
+    const bar = maxVolume > 0 ? 40 * Number(volume) / maxVolume : 0;
+    ctx.globalAlpha = .55;
+    ctx.fillRect(x - body / 2, height - 28 - bar, body, bar);
+    ctx.globalAlpha = 1;
+  });
+  ctx.fillStyle = "#aabbbd";
+  ctx.fillText("Volume (" + frame.volume_unit + ")", 8, bottom + 13);
+  for (const [name, color] of Object.entries(overlays)) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    let connected = false;
+    frame.indicators[name].series.forEach((value, index) => {
+      if (value === null) connected = false;
+      else {
+        if (connected) ctx.lineTo(xAt(index), y(value));
+        else ctx.moveTo(xAt(index), y(value));
+        connected = true;
+      }
+    });
+    ctx.stroke();
+  }
+  for (const [side, , price, , , available] of frame.confirmed) {
+    const slot = candles.findIndex(candle => candle[1] >= available);
+    if (slot < 0) continue;
+    const yAt = y(price), x = xAt(slot);
+    const offset = side === "HIGH" ? -7 : 7;
+    ctx.fillStyle = "#eff5f4";
+    ctx.beginPath();
+    ctx.moveTo(x, yAt);
+    ctx.lineTo(x - 4, yAt + offset);
+    ctx.lineTo(x + 4, yAt + offset);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#aabbbd";
+  ctx.fillText(utc(candles[0][0]).slice(0,16) + " UTC", 8, height - 8);
+  ctx.textAlign = "right";
+  ctx.fillText(utc(candles.at(-1)[0]).slice(0,16) + " UTC", right, height - 8);
+  canvas.dataset.candleCount = candles.length;
+  canvas.setAttribute("aria-label", active + " closed candlestick chart, " + candles.length + " candles");
+}
+function candleDetails(candle, unit) {
+  byId("candle-details").textContent = candle
+    ? utc(candle[1]) + " · O " + candle[2] + " · H " + candle[3] + " · L " + candle[4]
+      + " · C " + candle[5] + " · Volume " + candle[6] + " " + unit
+    : "";
+}
+function renderFrame() {
+  const frame = snapshot.frames[active];
+  const candles = frame?.candles ?? [];
+  for (const control of controls) control.setAttribute("aria-pressed", String(control.dataset.frame === active));
+  byId("market-meta").textContent = frame
+    ? candles.length + " validated closed candles · Last close " + utc(frame.last_close_ms)
+      + " · " + Math.floor((snapshot.cutoff_ms - frame.last_close_ms) / 1000) + " s before cutoff"
+    : ["Market data unavailable", snapshot.market_reason,
+      ...snapshot.diagnostics.map(item => item.reason)].filter(Boolean).join(" · ");
+  chart(frame);
+  candleDetails(candles.at(-1), frame?.volume_unit);
+  const metrics = byId("metrics");
+  metrics.replaceChildren();
+  for (const name of indicators) {
+    const result = frame?.indicators[name];
+    const detail = result ? [result.availability, result.reason,
+      result.reason === "INSUFFICIENT_CANDLES" && result.minimum ? "Needs " + result.minimum + " closed candles" : null,
+      result.value != null ? "As of " + utc(result.close_ms) : null,
+      name === "RVOL 20" ? "Ratio · baseline in " + frame.volume_unit : null,
+    ].filter(Boolean).join(" · ") : "Awaiting validated data";
+    const item = pair(metrics, name, result?.value == null ? "Unavailable"
+      : new Intl.NumberFormat("en-US", {maximumSignificantDigits: 9}).format(Number(result.value)), detail);
+    if (result?.value != null) item.title = result.value;
+  }
+  byId("structure-status").textContent = frame
+    ? frame.structure_availability + " · " + frame.structure_reason : "Awaiting validated data";
+  byId("zones-status").textContent = frame
+    ? frame.zones_availability + " · " + frame.zones_reason : "Awaiting validated data";
+  rows("zones", (frame?.zones ?? []).map(([kind, low, high, center, count, available]) =>
+    [kind, low, high, center, count, utc(available)]
+  ), 6, frame ? "No qualified zones in this snapshot." : "No validated snapshot.");
+  rows("confirmed", (frame?.confirmed ?? []).slice().reverse().map(
+    ([side,label,price,pivot,confirmation,available]) => [side,label,price,utc(pivot),utc(confirmation),utc(available)]
+  ), 6, "No confirmed swings in this snapshot.");
+  rows("candidates", (frame?.candidates ?? []).map(
+    ([side,price,pivot,right]) => [side,price,utc(pivot),right]
+  ), 4, "No unconfirmed candidates in this snapshot.");
+}
+for (const control of controls) control.addEventListener("click", () => {
+  active = control.dataset.frame;
+  if (snapshot) renderFrame();
+});
+const canvas = byId("chart");
+canvas.addEventListener("pointermove", event => {
+  const frame = snapshot?.frames[active];
+  if (!frame || canvas.clientWidth <= 82) return;
+  const index = Math.floor((event.offsetX - 10) / (canvas.clientWidth - 82) * frame.candles.length);
+  candleDetails(frame.candles[index] ?? frame.candles.at(-1), frame.volume_unit);
+});
+canvas.addEventListener("pointerleave", () => {
+  const frame = snapshot?.frames[active];
+  candleDetails(frame?.candles.at(-1), frame?.volume_unit);
+});
+window.addEventListener("resize", () => { if (snapshot) chart(snapshot.frames[active]); });
+function observationState(observed, expires, now) {
+  if (observed == null || expires == null) return "UNAVAILABLE";
+  return now < observed || now >= expires ? "STALE" : "LIVE_DEMO";
+}
+function renderFreshness() {
+  const data = snapshot;
+  const now = Date.now();
+  const state = data.data_state === "LIVE_DEMO"
+    ? observationState(data.observed_ms, data.fresh_until_ms, now) : data.data_state;
+  const stale = state === "STALE";
+  byId("mode").dataset.state = state;
+  byId("mode").textContent = stale ? "LIVE_DEMO · STALE · Prior observation" : state + " · Read-only snapshot";
+  const syntheticStale = state === "SYNTHETIC" && data.fresh_until_ms != null &&
+    observationState(data.observed_ms, data.fresh_until_ms, now) === "STALE";
+  byId("freshness").textContent = syntheticStale ? "SYNTHETIC · STALE"
+    : stale ? "STALE · Prior observation only" : state;
+  for (const name of ["account", "commission"]) {
+    const card = data[name];
+    const freshness = observationState(card.observed_ms, card.fresh_until_ms, now);
+    byId(name + "-freshness").textContent = freshness === "STALE" ? "STALE · Prior observation only" : freshness;
+  }
+}
+function renderSnapshot(data) {
+  snapshot = data;
+  const trade = data.trading_session;
+  byId("trading-session").hidden = trade?.mode !== "SIMULATED";
+  if (trade?.mode === "SIMULATED") {
+    const summary = byId("trading-summary");
+    summary.replaceChildren();
+    for (const [name, value] of [
+      ["Session", trade.state], ["Start", utc(trade.start_ms)], ["Deadline", utc(trade.deadline_ms)],
+      ["Campaign", trade.campaign_id + " · " + trade.campaign_state], ["BUY entries", trade.buy_entries],
+      ["DCA status", trade.dca_status], ["Latest BUY/DCA", trade.latest_buy], ["Latest TP/SL", trade.latest_exit],
+      ["TP targets", trade.plan?.levels.map(level => level.target).join(" / ")],
+      ["TP levels complete", trade.tp_completed.join(", ") || "None"],
+      ["Invested / reserved USDT", trade.invested_quote + " / " + trade.reserved_quote],
+      ["Remaining exposure", trade.remaining_exposure], ["Campaign BTC", trade.owned_btc],
+      ["Available BTC", trade.available_btc], ["Residual BTC", trade.residual_btc],
+      ["Fees", Object.entries(trade.fees).map(([asset, amount]) => amount + " " + asset).join(", ") || "None"],
+      ["Realized P&L", trade.realized_pnl], ["Estimated unrealized P&L", trade.estimated_unrealized_pnl],
+      ["Unresolved orders", trade.unresolved_orders ? "Yes" : "No"], ["Reason", trade.reason],
+    ]) pair(summary, name, value ?? "Unavailable");
+    rows("trading-orders", trade.orders.map(order => [order.purpose, order.status, order.executed, order.quote]), 4, "No orders");
+    rows("trading-fills", trade.confirmed_fills.map(fill => [fill.order_id, fill.base, fill.quote, fill.fee + " " + fill.fee_asset]), 4, "No fills");
+  }
+  byId("overview").replaceChildren();
+  for (const [name, value] of [
+    ["Source", data.environment + " · " + data.source_environment],
+    ["Market data", data.market_reason + " · " + data.analysis_status],
+    ["Account observation", data.account.reason],
+    ["Commission", data.commission.reason + (data.commission.verification ? " · " + data.commission.verification : "")],
+    ["Analysis cutoff", utc(data.cutoff_ms)], ["Market observation", utc(data.observed_ms)],
+    ["Data freshness", ""],
+    ["Historical runtime", data.historical], ["Order execution", data.execution], ["Risk approval", data.risk],
+  ]) {
+    const item = pair(byId("overview"), name, value);
+    if (name === "Data freshness") item.querySelector("dd").id = "freshness";
+  }
+  renderFreshness();
+  byId("account-status").textContent = data.account.account_type ?? "Account data unavailable";
+  byId("account-time").textContent = "Observed " + utc(data.account.observed_ms);
+  byId("commission-time").textContent = "Observed " + utc(data.commission.observed_ms);
+  rows("balances", ["BTC","USDT"].map(asset => [
+    asset, data.account.balances?.[asset]?.free ?? "Unavailable", data.account.balances?.[asset]?.locked ?? "Unavailable"
+  ]), 3);
+  const commission = data.commission;
+  byId("commission-status").textContent = [commission.reason, commission.verification, commission.provenance]
+    .filter(Boolean).join(" · ");
+  byId("fee-table").hidden = !commission.rates;
+  if (commission.rates) {
+    rows("fees", Object.entries(commission.rates).map(([group, rate]) =>
+      [group, rate.maker, rate.taker, rate.buyer, rate.seller]), 5);
+    const discount = commission.discount;
+    byId("discount-status").textContent = discount.eligible
+      ? "Eligible discount asset " + discount.asset + " · standard rate multiplier " + discount.standard_multiplier
+      : "Discount conditions not met for this account and symbol";
+    byId("discount-status").textContent += " · Applied discount remains unresolved";
+  }
+  renderFrame();
+}
+const commands = Array.from(document.querySelectorAll("[data-command]"));
+function renderMonitor(status) {
+  byId("monitor").hidden = !status;
+  if (!status) return;
+  const panel = byId("monitor-status");
+  panel.replaceChildren();
+  const live = status.scope === "LIVE_DEMO";
+  byId("monitor-scope").textContent = live
+    ? "LIVE_DEMO · One manual refresh, then scheduled refreshes"
+    : "Synthetic refresh controls";
+  for (const [label, value] of [
+    ["Runtime", status.state], ["Completed cycles", status.cycle_count],
+    [live ? "API attempts" : "Simulated API attempts", status.api_attempts],
+    ["Last attempt", utc(status.last_attempt_ms)], ["Last successful market observation", utc(snapshot.observed_ms)],
+    ["Next scheduled attempt", utc(status.next_attempt_ms)], ["Latest error", status.error ?? "None"],
+    ...(live ? [
+      ["Remaining cycles", status.remaining_cycles ?? "Unavailable"],
+      ["Remaining API attempts", status.remaining_attempts ?? "Unavailable"],
+      ["Authorization expiry", utc(status.expires_ms)],
+    ] : []),
+  ]) pair(panel, label, value);
+  for (const button of commands) {
+    const action = button.dataset.command;
+    button.disabled = !status.can_command || (action === "stop" ? !["RUNNING","REFRESHING"].includes(status.state)
+      : status.state === "BLOCKED" || status.state === "STOPPING" || status.state === "REFRESHING"
+        || (live && (action === "start" ? status.cycle_count === 0 : status.cycle_count > 0))
+        || (action === "start" && status.state === "RUNNING"));
+  }
+}
+function acceptSnapshot(data) {
+  if (!snapshot || data.observed_ms !== snapshot.observed_ms || data.data_state !== snapshot.data_state) {
+    renderSnapshot(data);
+  } else {
+    snapshot = data;
+  }
+  renderMonitor(data.monitor);
+}
+let generation = 0;
+for (const button of commands) button.addEventListener("click", async () => {
+  const request = ++generation;
+  button.disabled = true;
+  try {
+    const response = await fetch("/monitor/" + button.dataset.command, {
+      method:"POST", headers:{"X-Monitor-Token":snapshot.monitor.control_token},
+    });
+    const data = await response.json();
+    if (request === generation) {
+      acceptSnapshot(data);
+      byId("monitor-feedback").textContent = response.ok ? "" : "Command declined";
+    }
+  } catch {
+    byId("monitor-feedback").textContent = "Control request failed";
+  }
+});
+async function readSnapshot() {
+  const request = generation;
+  const response = await fetch("/snapshot.json", {cache:"no-store"});
+  if (!response.ok) throw new Error("Snapshot unavailable");
+  const data = await response.json();
+  if (request === generation) acceptSnapshot(data);
+}
+readSnapshot().then(() => {
+  setInterval(renderFreshness, 1000);
+  if (snapshot.monitor) setInterval(() => {
+    readSnapshot().catch(() => { byId("monitor-feedback").textContent = "Local monitor status unavailable"; });
+  }, 1000);
+}).catch(() => {
+  byId("mode").dataset.state = "UNAVAILABLE";
+  byId("mode").textContent = "UNAVAILABLE · Snapshot could not be loaded";
+});
+</script>
+</html>

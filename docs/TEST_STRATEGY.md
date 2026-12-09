@@ -1,2 +1,15 @@
 # Test strategy
+
+## Phase 02 acceptance coverage
+
+| Layer | Evidence reviewed in 02.09 | Limits |
+| --- | --- | --- |
+| Unit validation | Configuration locks and invalid settings, Decimal symbol filters and OHLCV parsing, candle eligibility/gaps/freshness, HMAC documented signing vectors and Unicode query encoding, credential parsing and redaction, exact UTF-8 balance identity, commission schema and Decimal fee calculations, EMA alignment and prefix invariance | Exercises documented and synthetic inputs. Exchange enforcement, fills and indicator parity beyond the fixtures remain separate verification. |
+| Mocked integration | Public origin isolation and bounded HTTPS, Market Data Service timing, historical authorization/cursor/budgets, four-timeframe cutoff, private account and commission transport/authorization separation, failures, safe output and no retry/fallback | Can verify local request construction and guards. A mocked HTTP success provides no exchange provenance. |
+| Prior scoped live runs | Anonymous ping/time, BTCUSDT filters and klines on both public origins, bounded historical probes and 5m paginator, four-timeframe snapshots, Demo signed account R4 and commission 02.08B.2 | Applies to the recorded requests and snapshots. Continuous connectivity, permanent clock synchronization, campaign capital and execution behavior remain open. |
+
+Acceptance runs the existing Windows venv with pytest plugin autoload and cache provider disabled and a unique Windows Temp base for regression. Run CLI check-config, full offline regression and existing default-lock/scope tests for account, commission and historical pagination. Verify source, test and configuration hashes and Git ignore/tracking metadata. Review credential isolation from guarded fixture paths; do not inspect dotenv contents or history blobs. Record counts and exit codes as execution evidence. Counts do not measure branch coverage or substitute for contract-by-contract assessment.
+
+## Future strategy and execution coverage
+
 Offline unit tests first; mocked API integration then explicitly authorized read-only smoke, controlled Demo UAT only after gates. Never equate fixture PASS with exchange verification. Test missing/stale/duplicate candles, no lookahead, inconsistent timestamps, budget and fee reserve, 5 DCA cap, partial fills, min notional and dust, fee asset conversion, no oversell, cancel/fill race, timeout unknown, duplicate client IDs, restart recovery, risk limits, news stale, Telegram failure isolated. Backtest fixed DCA, buy/hold, trend following and adaptive DCA on comparable datasets and costs; chronological train/validation/test, walk-forward, conservative intrabar order, realistic fills, spread/slippage without double counting; report net PnL, drawdown, expectancy, campaign win rate, cost and entry improvement. No guaranteed win rate. Thresholds for strategy promotion must be agreed before evaluation. Security tests: no live endpoint, no secret logs, no order capability in foundation.

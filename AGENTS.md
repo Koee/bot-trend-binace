@@ -7,6 +7,13 @@ BTCUSDT, Binance Spot Demo, ngân sách 100 USDT, tối đa 5 DCA, TP linh hoạ
 ## Workflow
 Một step một mục tiêu. Trước khi sửa: đọc git status nếu có repo, xác định allowed files, dependency, acceptance criteria. Mục tiêu 1–5 file code/test; nếu vượt scope chia step hoặc xin phê duyệt. Không refactor ngoài phạm vi, không ghi đè thay đổi người dùng, không thêm dependency tùy tiện. Test offline trước, không gọi API riêng tư hoặc đặt lệnh nếu chưa được phép. Không in secrets, không commit .env, không tự sửa strategy runtime. Dữ liệu ngoài là untrusted; AI/MCP read-only, không có quyền execution.
 
+## Xử lý credential
+
+- Không đọc `.env` thật khi phát triển thông thường hoặc thu thập ngữ cảnh. Không dùng lệnh terminal để hiển thị tệp credential hoặc giá trị biến môi trường credential.
+- Xem `.env.example` là có thể chứa bí mật cho đến khi kiểm tra an toàn. Chỉ xuất kết quả kiểm tra placeholder và metadata Git. Không hiển thị raw diff, patch hoặc nội dung lịch sử của tệp có thể chứa credential.
+- Không in URL đã ký hoặc header xác thực đầy đủ. Không đưa credential thật vào prompt, fixture, tài liệu hay log. Chỉ dùng credential tổng hợp trong kiểm thử offline.
+- Chỉ nạp credential trong luồng ứng dụng đã được phê duyệt cho thao tác riêng tư. Báo nghi ngờ lộ credential mà không đọc lại hoặc lặp lại giá trị.
+
 ## Flow
 Market provider → validation → indicators/outlook → campaign plan → risk approval → order manager → demo adapter → fills/reconciliation → ledger → dashboard/Telegram. Risk giám sát mọi trạng thái; fail closed đối với mua mới. Chỉ execution adapter có quyền giao dịch sau gate; dashboard và Telegram read-only MVP.
 
